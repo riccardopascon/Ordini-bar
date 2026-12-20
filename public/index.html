@@ -4,6 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>bar – Ordini</title>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <script>
+    // Forza ricarica se la versione è vecchia (utile su telefono)
+    const APP_VERSION = '2026-12-20-rooms-fix';
+    if (localStorage.getItem('app_version') !== APP_VERSION) {
+      localStorage.setItem('app_version', APP_VERSION);
+      // Non ricaricare in loop, ma segna che è nuova
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
@@ -960,7 +971,9 @@
           <button class="nav-dropdown-item" data-page="cucina" onclick="showPage('cucina')">👨‍🍳 Cucina</button>
           <button class="nav-dropdown-item" data-page="menu" onclick="showPage('menu')">📋 Menu</button>
           <button class="nav-dropdown-item" data-page="stats" onclick="showPage('stats')">📊 Statistiche</button>
-          <button class="nav-dropdown-item" onclick="backToRole()" style="border-top:1px solid var(--border);margin-top:0.25rem;padding-top:0.85rem;color:var(--text-muted)">↩ Cambia ruolo</button>
+          <button class="nav-dropdown-item" onclick="openRoomsEditor()" style="border-top:1px solid var(--border);margin-top:0.25rem;padding-top:0.85rem">🎨 Modifica stanze</button>
+          <button class="nav-dropdown-item" onclick="backToRole()" style="color:var(--text-muted)">↩ Cambia ruolo</button>
+          <button class="nav-dropdown-item" onclick="location.reload()" style="color:var(--text-muted);font-size:0.85rem">🔄 Ricarica app</button>
         </div>
       </div>
     </div>
@@ -1267,8 +1280,8 @@
           orders.push(data.order);
           if (data.menu) menu = data.menu;
           if (data.stats) stats = data.stats;
-          // Suono se sei in cucina (ruolo o pagina aperta)
-          if (currentRole === 'cucina' || document.getElementById('page-cucina')?.classList.contains('active')) {
+          // Suono SOLO se l'ordine è per la mia stanza e sono in cucina
+          if (currentRole === 'cucina' && currentRoom && data.order && data.order.roomId === currentRoom.id) {
             playKitchenAlert();
           }
           renderAll(); break;
@@ -1277,9 +1290,9 @@
           const wasReady = idx >= 0 && orders[idx].status === 'ready';
           if (idx >= 0) orders[idx] = data.order;
           if (data.stats) stats = data.stats;
-          // Suono "pronto" se passa a ready e sei in cucina
+          // Suono "pronto" SOLO per la mia stanza
           if (data.order && data.order.status === 'ready' && !wasReady && 
-              (currentRole === 'cucina' || document.getElementById('page-cucina')?.classList.contains('active'))) {
+              currentRole === 'cucina' && currentRoom && data.order.roomId === currentRoom.id) {
             playReadyAlert();
           }
           renderCucina(); renderStats(); break;

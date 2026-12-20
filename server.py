@@ -442,7 +442,9 @@ def process_request(connection, request):
         headers = Headers([
             ("Content-Type", content_type),
             ("Content-Length", str(len(content))),
-            ("Cache-Control", "no-cache"),
+            ("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0"),
+            ("Pragma", "no-cache"),
+            ("Expires", "0"),
         ])
         return Response(200, "OK", headers, content)
 
