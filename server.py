@@ -423,6 +423,16 @@ def process_request(connection, request):
         ]), body)
 
     if path == "/":
+        # Redirect drastico anti-cache: forza una versione pulita prima che il browser usi la cache
+        query = request.path.split("?", 1)[1] if "?" in request.path else ""
+        if "v=" not in query:
+            headers = Headers([
+                ("Location", "/?v=2026-12-20-drastic"),
+                ("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0"),
+                ("Pragma", "no-cache"),
+                ("Expires", "0"),
+            ])
+            return Response(302, "Found", headers, b"")
         path = "/index.html"
 
     file_path = (Path(__file__).parent / "public" / path.lstrip("/")).resolve()
