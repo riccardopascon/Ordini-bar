@@ -486,6 +486,9 @@ async def handler(websocket):
                     "items": items,
                     "createdAt": datetime.now().isoformat(),
                     "status": "pending",
+                    "roomId": msg.get("roomId") or "bar1",
+                    "roomName": msg.get("roomName") or "Bar 1",
+                    "roomColor": msg.get("roomColor") or "#3b82f6",
                 }
                 next_id += 1
                 orders.append(order)
