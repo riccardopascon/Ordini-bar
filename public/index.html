@@ -574,8 +574,84 @@
     .role-screen .role-sub {
       color: var(--text-muted);
       font-size: 1rem;
-      margin-bottom: 2.5rem;
-      max-width: 20em;
+      margin-bottom: 2rem;
+      max-width: 22em;
+    }
+    .room-cards {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.85rem;
+      width: 100%;
+      max-width: 420px;
+      margin-bottom: 1.5rem;
+    }
+    .room-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.2rem;
+      cursor: pointer;
+      text-align: left;
+      box-shadow: var(--shadow);
+      transition: border-color 0.2s, transform 0.15s;
+      font-family: inherit;
+      color: inherit;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+    .room-card:active { transform: scale(0.98); }
+    .room-card.selected { border-width: 3px; }
+    .room-color-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 2px solid rgba(0,0,0,0.1);
+    }
+    .room-card h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem;
+      margin: 0;
+    }
+    .room-card p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin: 0.15rem 0 0;
+    }
+    .rooms-edit-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.45rem 1rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: inherit;
+      margin-top: 0.5rem;
+    }
+    .rooms-edit-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .role-cards { margin-top: 0.5rem; }
+    .target-kitchen-select {
+      width: 100%;
+      padding: 0.7rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      margin-bottom: 0.8rem;
+    }
+    .order-room-badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      margin-left: 0.4rem;
+      vertical-align: middle;
     }
     .role-cards {
       display: grid;
@@ -803,20 +879,6 @@
       }
     }
   </style>
-  <!-- Configurazione PWA -->
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#2196F3">
-<link rel="apple-touch-icon" href="/icon-192.png">
-
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js')
-        .then((reg) => console.log('Service Worker registrato con successo!', reg.scope))
-        .catch((err) => console.log('Errore nella registrazione del Service Worker:', err));
-    });
-  }
-</script>
 </head>
 <body>
   <!-- SCELTA RUOLO -->
@@ -841,17 +903,23 @@
       </svg>
     </div>
     <h1 class="serif">bar</h1>
-    <p class="role-sub">Scegli il tuo ruolo per iniziare</p>
-    <div class="role-cards">
+    <p class="role-sub" id="role-sub-text">Scegli la stanza e il tuo ruolo</p>
+
+    <!-- Stanze -->
+    <div class="room-cards" id="room-cards"></div>
+    <button type="button" class="rooms-edit-btn" onclick="openRoomsEditor()">Modifica nomi e colori stanze</button>
+
+    <!-- Ruoli (appaiono dopo aver scelto la stanza) -->
+    <div class="role-cards" id="role-cards" style="display:none;margin-top:1.5rem">
       <button type="button" class="role-card" onclick="selectRole('cassa')">
         <span class="role-emoji">🧾</span>
         <h2>Cassiere</h2>
-        <p>Prendi le comande, gestisci il menu e le statistiche di vendita.</p>
+        <p>Prendi le comande e inviale alla cucina scelta.</p>
       </button>
       <button type="button" class="role-card" onclick="selectRole('cucina')">
         <span class="role-emoji">👨‍🍳</span>
         <h2>Cuoco</h2>
-        <p>Monitor di cucina: ricevi gli ordini in tempo reale e segna i piatti pronti.</p>
+        <p>Monitor della tua cucina: ordini in tempo reale.</p>
       </button>
     </div>
   </div>
@@ -923,11 +991,26 @@
   <div class="modal-overlay" id="table-modal">
     <div class="modal">
       <h3>Invia comanda</h3>
-      <p style="color:var(--text-muted);font-size:0.9rem">Numero tavolo o nome cliente</p>
+      <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:0.6rem">Numero tavolo o nome cliente</p>
       <input type="text" id="table-input" placeholder="Es. Tavolo 5" autocomplete="off">
+      <p style="color:var(--text-muted);font-size:0.9rem;margin:0.9rem 0 0.4rem">Cucina di destinazione</p>
+      <select id="target-kitchen" class="target-kitchen-select"></select>
       <div class="modal-actions">
         <button class="btn-cancel" onclick="closeTableModal()">Annulla</button>
         <button class="btn-confirm" onclick="confirmOrder()">Conferma</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Editor stanze (semplice) -->
+  <div class="modal-overlay" id="rooms-editor-modal">
+    <div class="modal" style="max-width:480px">
+      <h3>Modifica stanze</h3>
+      <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:1rem">Cambia nome e colore. Le modifiche restano su questo dispositivo.</p>
+      <div id="rooms-editor-list"></div>
+      <div class="modal-actions" style="margin-top:1.2rem">
+        <button class="btn-cancel" onclick="closeRoomsEditor()">Chiudi</button>
+        <button class="btn-confirm" onclick="saveRoomsEditor()">Salva</button>
       </div>
     </div>
   </div>
@@ -1191,8 +1274,14 @@
           renderAll(); break;
         case 'order-updated':
           const idx = orders.findIndex(o => o.id === data.order.id);
+          const wasReady = idx >= 0 && orders[idx].status === 'ready';
           if (idx >= 0) orders[idx] = data.order;
           if (data.stats) stats = data.stats;
+          // Suono "pronto" se passa a ready e sei in cucina
+          if (data.order && data.order.status === 'ready' && !wasReady && 
+              (currentRole === 'cucina' || document.getElementById('page-cucina')?.classList.contains('active'))) {
+            playReadyAlert();
+          }
           renderCucina(); renderStats(); break;
         case 'order-removed':
           orders = orders.filter(o => o.id !== data.orderId);
@@ -1214,31 +1303,156 @@
     };
 
     let currentRole = null;
+    let currentRoom = null; // {id, name, color}
+
+    // Stanze (modificabili, salvate in localStorage)
+    const DEFAULT_ROOMS = [
+      { id: 'bar1', name: 'Bar 1', color: '#3b82f6' },
+      { id: 'bar2', name: 'Bar 2', color: '#10b981' },
+      { id: 'bar3', name: 'Bar 3', color: '#f59e0b' }
+    ];
+
+    function loadRooms() {
+      try {
+        const saved = localStorage.getItem('bar_rooms');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return DEFAULT_ROOMS.map(r => ({...r}));
+    }
+
+    function saveRooms(rooms) {
+      localStorage.setItem('bar_rooms', JSON.stringify(rooms));
+    }
+
+    let rooms = loadRooms();
+
+    function renderRoomCards() {
+      const container = document.getElementById('room-cards');
+      if (!container) return;
+      container.innerHTML = rooms.map(r => `
+        <button type="button" class="room-card" data-room="${r.id}" onclick="selectRoom('${r.id}')">
+          <div class="room-color-dot" style="background:${r.color}"></div>
+          <div>
+            <h3>${r.name}</h3>
+            <p>Tocca per entrare in questa stanza</p>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function selectRoom(roomId) {
+      const room = rooms.find(r => r.id === roomId);
+      if (!room) return;
+      currentRoom = room;
+      document.querySelectorAll('.room-card').forEach(el => {
+        el.classList.toggle('selected', el.getAttribute('data-room') === roomId);
+        if (el.getAttribute('data-room') === roomId) {
+          el.style.borderColor = room.color;
+        } else {
+          el.style.borderColor = '';
+        }
+      });
+      document.getElementById('role-cards').style.display = 'grid';
+      document.getElementById('role-sub-text').textContent = 'Stanza: ' + room.name + ' · ora scegli il ruolo';
+      // Pre-fill target kitchen select
+      populateTargetKitchenSelect();
+    }
+
+    function populateTargetKitchenSelect() {
+      const sel = document.getElementById('target-kitchen');
+      if (!sel) return;
+      sel.innerHTML = rooms.map(r => 
+        `<option value="${r.id}" ${currentRoom && r.id === currentRoom.id ? 'selected' : ''}>${r.name}</option>`
+      ).join('');
+    }
+
+    function openRoomsEditor() {
+      const list = document.getElementById('rooms-editor-list');
+      list.innerHTML = rooms.map((r, i) => `
+        <div style="display:flex;gap:0.6rem;align-items:center;margin-bottom:0.7rem">
+          <input type="color" value="${r.color}" data-idx="${i}" class="room-color-input" style="width:42px;height:42px;border:none;background:transparent;cursor:pointer">
+          <input type="text" value="${r.name}" data-idx="${i}" class="room-name-input" style="flex:1;padding:0.65rem 0.8rem;border:1px solid var(--border);border-radius:10px;font-size:0.95rem">
+        </div>
+      `).join('');
+      document.getElementById('rooms-editor-modal').classList.add('open');
+    }
+
+    function closeRoomsEditor() {
+      document.getElementById('rooms-editor-modal').classList.remove('open');
+    }
+
+    function saveRoomsEditor() {
+      const names = document.querySelectorAll('.room-name-input');
+      const colors = document.querySelectorAll('.room-color-input');
+      const updated = [];
+      names.forEach((input, i) => {
+        const idx = parseInt(input.getAttribute('data-idx'));
+        const name = input.value.trim() || rooms[idx].name;
+        const color = colors[i].value;
+        updated.push({ id: rooms[idx].id, name: name, color: color });
+      });
+      rooms = updated;
+      saveRooms(rooms);
+      renderRoomCards();
+      closeRoomsEditor();
+      showToast('Stanze aggiornate');
+    }
+
+    // Suono diverso quando il cuoco segna "pronto"
+    function playReadyAlert() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const notes = [660, 880, 1100]; // più alto e brillante
+        notes.forEach(function (freq, i) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.0001, now + i * 0.15);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + i * 0.15 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.15 + 0.14);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.15);
+          osc.stop(now + i * 0.15 + 0.16);
+        });
+      } catch (e) {}
+    }
 
     function selectRole(role) {
+      if (!currentRoom) {
+        showToast('Prima scegli una stanza');
+        return;
+      }
       currentRole = role;
-      // Sblocca audio al tocco (necessario sui browser/tablet)
       unlockAudio();
       document.getElementById('role-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
 
-      // Mostra voci menu in base al ruolo
       document.querySelectorAll('.nav-dropdown-item[data-page]').forEach(el => {
         const page = el.getAttribute('data-page');
         if (role === 'cucina') {
-          // Cuoco: solo cucina (+ opzionale menu nascosto)
           el.style.display = (page === 'cucina') ? 'block' : 'none';
         } else {
-          // Cassiere: cassa, menu, stats (cucina accessibile se serve)
           el.style.display = 'block';
         }
       });
+
+      // Update brand with room
+      const brandSpan = document.querySelector('.brand span');
+      if (brandSpan) brandSpan.textContent = currentRoom.name;
 
       if (role === 'cucina') {
         showPage('cucina');
       } else {
         showPage('cassa');
       }
+      populateTargetKitchenSelect();
     }
 
     function backToRole() {
@@ -1365,6 +1579,10 @@
 
     function confirmOrder() {
       const tableOrName = document.getElementById('table-input').value.trim() || 'Senza nome';
+      const targetSel = document.getElementById('target-kitchen');
+      const targetRoomId = targetSel ? targetSel.value : (currentRoom ? currentRoom.id : 'bar1');
+      const targetRoom = rooms.find(r => r.id === targetRoomId) || currentRoom;
+
       const items = Object.entries(cart).map(([id, entry]) => {
         const item = menu.find(m => m.id == id);
         return {
@@ -1375,25 +1593,33 @@
           note: (entry.note || '').trim()
         };
       });
-      const ok = send({ type: 'new-order', tableOrName: tableOrName, items: items });
+      const ok = send({ 
+        type: 'new-order', 
+        tableOrName: tableOrName, 
+        items: items,
+        roomId: targetRoom.id,
+        roomName: targetRoom.name,
+        roomColor: targetRoom.color
+      });
       if (!ok) return;
       cart = {};
       updateCartBar();
       renderCassaMenu();
       closeTableModal();
-      showToast('Comanda inviata in cucina');
+      showToast('Comanda inviata a ' + targetRoom.name);
     }
 
     function renderCucina() {
-      const pending = orders.filter(o => o.status === 'pending');
-      const ready = orders.filter(o => o.status === 'ready');
+      const myRoomId = currentRoom ? currentRoom.id : null;
+      const pending = orders.filter(o => o.status === 'pending' && (!myRoomId || o.roomId === myRoomId));
+      const ready = orders.filter(o => o.status === 'ready' && (!myRoomId || o.roomId === myRoomId));
       document.getElementById('stat-pending').textContent = pending.length;
       document.getElementById('stat-ready').textContent = ready.length;
       document.getElementById('stat-completed').textContent = stats.completedToday || 0;
       document.getElementById('badge-pending').textContent = pending.length;
       document.getElementById('badge-ready').textContent = ready.length;
       document.getElementById('pending-list').innerHTML = pending.length === 0
-        ? '<div class="empty-state"><div class="icon">👨‍🍳</div><p>Nessuna comanda in attesa.<br>Il pass è in ordine.</p></div>'
+        ? '<div class="empty-state"><div class="icon">👨‍🍳</div><p>Nessuna comanda in attesa per questa cucina.</p></div>'
         : pending.map(o => orderCardHTML(o, 'pending')).join('');
       document.getElementById('ready-list').innerHTML = ready.length === 0
         ? '<div class="empty-state"><div class="icon">✅</div><p>I piatti pronti appariranno qui.</p></div>'
@@ -1402,6 +1628,9 @@
 
     function orderCardHTML(order, status) {
       const time = new Date(order.createdAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+      const roomBadge = order.roomName 
+        ? '<span class="order-room-badge" style="background:' + (order.roomColor || '#ccc') + ';color:#fff">' + order.roomName + '</span>'
+        : '';
       const items = order.items.map(i => {
         const note = (i.note || '').trim();
         const noteHtml = note
@@ -1413,7 +1642,7 @@
         ? '<button class="btn-ready" onclick="markReady(' + order.id + ')">Segna pronto</button>'
         : '<button class="btn-done" onclick="completeOrder(' + order.id + ')">✓ Consegnato</button>';
       return '<div class="order-card"><div class="order-card-header"><span class="order-table">' +
-        order.tableOrName + '</span><span class="order-time">' + time +
+        order.tableOrName + roomBadge + '</span><span class="order-time">' + time +
         '</span></div><ul class="order-items">' + items + '</ul><div class="order-actions">' + actions + '</div></div>';
     }
 
@@ -1726,6 +1955,7 @@
     });
 
     initStatsDates();
+    renderRoomCards();
     connect();
   </script>
 </body>
