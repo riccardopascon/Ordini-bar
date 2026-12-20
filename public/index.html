@@ -8,15 +8,22 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <script>
-    // Auto-aggiornamento: se la versione è cambiata, ricarica una sola volta
-    const APP_VERSION = '2026-12-20-clean';
+    // Auto-aggiornamento forte: chiunque apra il link normale prende la versione nuova una sola volta
+    const APP_VERSION = '2026-12-20-auto';
     const stored = localStorage.getItem('app_version');
+    const url = new URL(window.location.href);
+    const hasVersionParam = url.searchParams.has('v');
+
     if (stored !== APP_VERSION) {
       localStorage.setItem('app_version', APP_VERSION);
-      // Forza ricarica pulita (senza cache)
-      const url = new URL(window.location.href);
+      // Forza una ricarica pulita aggiungendo il parametro, poi lo toglie
       url.searchParams.set('v', APP_VERSION);
       window.location.replace(url.toString());
+    } else if (hasVersionParam) {
+      // Abbiamo già la versione giusta: togli il parametro e resta sul link pulito
+      url.searchParams.delete('v');
+      const clean = url.pathname + (url.search ? url.search : '') + url.hash;
+      window.history.replaceState(null, '', clean || '/');
     }
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
